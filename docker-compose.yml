@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: datavault-db
+    environment:
+      POSTGRES_USER: datavault
+      POSTGRES_PASSWORD: datavault_secret
+      POSTGRES_DB: datavault
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U datavault -d datavault"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: datavault-api
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://datavault:datavault_secret@postgres:5432/datavault
+      JWT_SECRET: datavault-demo-jwt-secret-change-in-production
+      NODE_ENV: development
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: datavault-web
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
